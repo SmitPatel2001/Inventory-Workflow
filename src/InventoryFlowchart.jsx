@@ -136,11 +136,11 @@ const STEP_DETAILS = {
     },
     in_ref_no: {
         stepId: "in_ref_no",
-        stepName: "Reference Number",
-        purpose: "Links inward entry to physical document (PO/Challan).",
-        inputs: ["Manual Entry", "Auto-Generation"],
-        outputs: ["Ref No (e.g., PO-2024-001)"],
-        coreRules: "Unique constraint check",
+        stepName: "Source Document",
+        purpose: "Captures source type (PO, Job Card, Invoice) & ID via scan/entry.",
+        inputs: ["Doc Type", "Ref No / Barcode"],
+        outputs: ["Unified Ref ID", "Doc Context"],
+        coreRules: "Unique per Type+ID",
         connectedSteps: ["in_add_items"]
     },
     in_add_items: {
@@ -206,16 +206,6 @@ const STEP_DETAILS = {
         inputs: ["SKU Selection"],
         outputs: ["Cart Items"],
         linkedMasters: ["Item Master"],
-        connectedSteps: ["b2b_calc"]
-    },
-    b2b_calc: {
-        stepId: "b2b_calc",
-        stepName: "Tax & Discount",
-        purpose: "Applies rules from masters.",
-        inputs: ["Cart Items", "Customer Type"],
-        outputs: ["Net Amount", "Tax Amount", "Discount Amount"],
-        linkedMasters: ["Tax Master", "Discount Master"],
-        tags: ["Auto-Map"],
         connectedSteps: ["b2b_ledger"]
     },
     b2b_ledger: {
@@ -263,6 +253,15 @@ const STEP_DETAILS = {
         inputs: ["Cart State"],
         outputs: ["Tax Amount", "Gross Total"],
         linkedMasters: ["Tax Master"],
+        connectedSteps: ["pos_disc"]
+    },
+    pos_disc: {
+        stepId: "pos_disc",
+        stepName: "Discount Calculation",
+        purpose: "Applies discounts rules or coupons.",
+        inputs: ["Gross Total", "Coupon/Rule"],
+        outputs: ["Net Payable", "Discount Applied"],
+        linkedMasters: ["Discount Master"],
         connectedSteps: ["pos_payment"]
     },
     pos_payment: {
@@ -321,7 +320,7 @@ const NODES = [
 
     // INWARD (Center)
     { id: 'in_select_vendor', x: 600, y: 550, label: 'Select Vendor', icon: Users, type: 'default', tags: ['Vendor'] },
-    { id: 'in_ref_no', x: 600, y: 700, label: 'Reference No.', icon: FileText, type: 'default', tags: ['PO/Bill'] },
+    { id: 'in_ref_no', x: 600, y: 700, label: 'Source Doc (Ref)', icon: FileText, type: 'default', tags: ['PO/Job Card'] },
     { id: 'in_add_items', x: 600, y: 850, label: 'Add Items (SKU)', icon: Box, type: 'default', tags: ['Validation'] },
     { id: 'in_validate', x: 600, y: 1000, label: 'Set Selling Price', icon: Calculator, type: 'default', tags: ['Pricing'] },
     { id: 'in_ledger', x: 600, y: 1150, label: 'Ledger (In)', icon: TrendingDown, type: 'ledger', tags: ['Source of Truth'] },
@@ -331,20 +330,21 @@ const NODES = [
     { id: 'b2b_select_customer', x: 950, y: 550, label: 'Select Customer', icon: Users, type: 'default', tags: ['B2B'] },
     { id: 'b2b_ref_no', x: 950, y: 700, label: 'Gen Reference No', icon: FileText, type: 'default', tags: ['Auto'] },
     { id: 'b2b_items', x: 950, y: 850, label: 'Select Items', icon: Box, type: 'default', tags: ['Bulk'] },
-    { id: 'b2b_calc', x: 950, y: 1000, label: 'Apply Tax/Disc', icon: Calculator, type: 'default', tags: ['Logic'] },
-    { id: 'b2b_ledger', x: 950, y: 1150, label: 'Ledger (Out)', icon: TrendingUp, type: 'ledger', tags: ['Audit'] },
-    { id: 'b2b_stock', x: 950, y: 1300, label: 'Stock Update', icon: Database, type: 'stock', tags: ['Sync'] },
+    { id: 'b2b_ledger', x: 950, y: 1000, label: 'Ledger (Out)', icon: TrendingUp, type: 'ledger', tags: ['Audit'] },
+    { id: 'b2b_stock', x: 950, y: 1150, label: 'Stock Update', icon: Database, type: 'stock', tags: ['Sync'] },
 
-    // OUTWARD POS (Right 2) - UPDATED FLOW (Payment before Invoice)
+    // OUTWARD POS (Right 2) - UPDATED FLOW
     { id: 'pos_scan', x: 1300, y: 550, label: 'Scan Barcode', icon: ScanBarcode, type: 'default', tags: ['Fast'] },
     { id: 'pos_cart', x: 1300, y: 700, label: 'Live Cart', icon: ShoppingCart, type: 'default', tags: ['UI'] },
+    // INSERTED
     { id: 'pos_tax', x: 1300, y: 850, label: 'Tax Calculation', icon: Calculator, type: 'default', tags: ['Auto'] },
+    { id: 'pos_disc', x: 1300, y: 1000, label: 'Discount Calc', icon: Tags, type: 'default', tags: ['Offer'] },
     // REORDERED
-    { id: 'pos_payment', x: 1300, y: 1000, label: 'Payment', icon: CreditCard, type: 'default', tags: ['$$$'] },
-    { id: 'pos_invoice', x: 1300, y: 1150, label: 'Gen Invoice', icon: FileText, type: 'default', tags: ['REF'] },
+    { id: 'pos_payment', x: 1300, y: 1150, label: 'Payment', icon: CreditCard, type: 'default', tags: ['$$$'] },
+    { id: 'pos_invoice', x: 1300, y: 1300, label: 'Gen Invoice', icon: FileText, type: 'default', tags: ['REF'] },
     // 
-    { id: 'pos_ledger', x: 1300, y: 1300, label: 'Ledger (Out)', icon: TrendingUp, type: 'ledger', tags: ['Audit'] },
-    { id: 'pos_stock', x: 1300, y: 1450, label: 'Stock Update', icon: Database, type: 'stock', tags: ['Sync'] },
+    { id: 'pos_ledger', x: 1300, y: 1450, label: 'Ledger (Out)', icon: TrendingUp, type: 'ledger', tags: ['Audit'] },
+    { id: 'pos_stock', x: 1300, y: 1600, label: 'Stock Update', icon: Database, type: 'stock', tags: ['Sync'] },
 ];
 
 // --- EDGES DEFINITION ---
@@ -375,6 +375,8 @@ const EDGES = [
     { from: 'master_item', to: 'pos_scan', type: 'ref' },
     // Link Tax master to POS Tax
     { from: 'master_tax', to: 'pos_tax', type: 'ref' },
+    // Link Disc master to POS Disc 
+    { from: 'master_disc', to: 'pos_disc', type: 'ref' },
 
     // Inward
     { from: 'in_select_vendor', to: 'in_ref_no' },
@@ -386,15 +388,15 @@ const EDGES = [
     // B2B
     { from: 'b2b_select_customer', to: 'b2b_ref_no' },
     { from: 'b2b_ref_no', to: 'b2b_items' },
-    { from: 'b2b_items', to: 'b2b_calc' },
-    { from: 'b2b_calc', to: 'b2b_ledger' },
+    { from: 'b2b_items', to: 'b2b_ledger' },
     { from: 'b2b_ledger', to: 'b2b_stock' },
 
-    // POS - UDPATED with Payment before Invoice
+    // POS - UDPATED
     { from: 'pos_scan', to: 'pos_cart' },
-    { from: 'pos_cart', to: 'pos_tax' },
-    { from: 'pos_tax', to: 'pos_payment' }, // SWAPPED
-    { from: 'pos_payment', to: 'pos_invoice' }, // SWAPPED
+    { from: 'pos_cart', to: 'pos_tax' }, // New
+    { from: 'pos_tax', to: 'pos_disc' }, // New
+    { from: 'pos_disc', to: 'pos_payment' }, // New
+    { from: 'pos_payment', to: 'pos_invoice' },
     { from: 'pos_invoice', to: 'pos_ledger' },
     { from: 'pos_ledger', to: 'pos_stock' },
 ];
